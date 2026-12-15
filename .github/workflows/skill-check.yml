@@ -1,0 +1,86 @@
+name: skill-check
+
+# SECURITY: pull_request_target runs with the base repo's permissions on untrusted PRs.
+# Therefore: read-only token, no credentials persisted, and the PR checkout is treated as
+# DATA ONLY (git log / rev-parse). Never run scripts, installs or builds from the checkout.
+# Untrusted values (title, body, branch names) are passed via env:, never interpolated in run:.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  skill-check:
+    name: skill-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Is the skill check requested?
+        id: gate
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          case "$PR_TITLE" in
+            *"[skill]"*)
+              echo "required=true" >> "$GITHUB_OUTPUT"
+              echo "PR title contains [skill]: verifying the SOLID skill-check signature."
+              ;;
+            *)
+              echo "required=false" >> "$GITHUB_OUTPUT"
+              echo "Skill check not requested"
+              ;;
+          esac
+
+      - name: Checkout PR head (data only)
+        if: steps.gate.outputs.required == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify signature
+        id: verify
+        if: steps.gate.outputs.required == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUBKEY: ${{ vars.SKILL_CHECK_PUBLIC_KEY }}
+        run: |
+          work="${RUNNER_TEMP:-/tmp}/skill-check"
+          mkdir -p "$work"
+
+          if [ -z "${PUBKEY:-}" ]; then
+            echo "::error::Repository variable SKILL_CHECK_PUBLIC_KEY is not set. Ask a maintainer."
+            exit 1
+          fi
+          printf '%s\n' "$PUBKEY" > "$work/pub.pem"
+          if ! openssl pkey -pubin -in "$work/pub.pem" -noout >/dev/null 2>&1; then
+            echo "::error::SKILL_CHECK_PUBLIC_KEY is not a valid PEM public key. Ask a maintainer."
+            exit 1
+          fi
+
+          tree="$(git rev-parse "${HEAD_SHA}^{tree}")"
+          sig="$(git log -1 --format='%(trailers:key=Skill-Check,valueonly)' "$HEAD_SHA" | awk 'NF { print $1; exit }')"
+
+          if [ -z "$sig" ]; then
+            echo "::error::MISSING STAMP: the head commit ${HEAD_SHA} has no Skill-Check trailer. Run the solid-check skill, sign, then commit without editing files."
+            exit 1
+          fi
+
+          printf '%s' "skill-check:v1:${tree}" > "$work/msg"
+          if ! printf '%s' "$sig" | openssl base64 -d -A > "$work/sig.bin" 2>/dev/null; then
+            echo "::error::INVALID STAMP: the Skill-Check trailer is not valid base64."
+            exit 1
+          fi
+
+          if openssl pkeyutl -verify -pubin -inkey "$work/pub.pem" -rawin -in "$work/msg" -sigfile "$work/sig.bin" >/dev/null 2>&1; then
+            echo "VERIFIED: signature is valid for tree ${tree}."
+          else
+            echo "::error::INVALID STAMP: the signature does not match tree ${tree}. The code changed after signing, or master was merged in. Re-run the skill and sign again."
+            exit 1
+          fi

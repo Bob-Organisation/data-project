@@ -1,0 +1,58 @@
+# Copy this file to <ORG>/skill-signer at .github/workflows/skill-sign.yml
+# Requires: environment "signing" (deployment branches: main only) holding the secret
+# SKILL_SIGN_PRIVATE_KEY (Ed25519 private key, PEM). See docs/skill-check.md in the main repo.
+name: skill-sign
+run-name: skill-sign ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Unique request id (letters, digits, dashes)
+        required: true
+        type: string
+      tree:
+        description: Git tree object id to sign (40 or 64 hex characters)
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: signing
+    steps:
+      - name: Validate inputs
+        env:
+          REQUEST_ID: ${{ inputs.request_id }}
+          TREE: ${{ inputs.tree }}
+        run: |
+          if ! [[ "$REQUEST_ID" =~ ^[A-Za-z0-9-]{1,64}$ ]]; then
+            echo "::error::Invalid request_id"
+            exit 1
+          fi
+          if ! [[ "$TREE" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+            echo "::error::Invalid tree: expected 40 or 64 lowercase hex characters"
+            exit 1
+          fi
+
+      - name: Sign
+        env:
+          TREE: ${{ inputs.tree }}
+          SKILL_SIGN_PRIVATE_KEY: ${{ secrets.SKILL_SIGN_PRIVATE_KEY }}
+        run: |
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          umask 077
+          printf '%s\n' "$SKILL_SIGN_PRIVATE_KEY" > "$work/key.pem"
+          printf '%s' "skill-check:v1:${TREE}" > "$work/msg"
+          openssl pkeyutl -sign -inkey "$work/key.pem" -rawin -in "$work/msg" -out "$work/sig.bin"
+          sig="$(openssl base64 -A -in "$work/sig.bin")"
+          rm -f "$work/key.pem"
+          # printf with split key name so this script's own source never contains the marker
+          printf 'SKILL_CHECK_%s=%s\n' SIG "$sig"

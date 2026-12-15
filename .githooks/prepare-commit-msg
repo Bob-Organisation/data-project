@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Adds the "Skill-Check:" trailer when the commit's tree matches the signed stamp.
+# Never blocks a commit.
+
+msg_file="$1"
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "$root/scripts/skill-check/lib.sh" ] || exit 0
+# shellcheck source=../scripts/skill-check/lib.sh
+. "$root/scripts/skill-check/lib.sh"
+
+stamp="$(skill_stamp_file)"
+[ -f "$stamp" ] || exit 0 # developer does not use the skill: do nothing
+
+stamp_tree="$(sed -n 1p "$stamp")"
+stamp_sig="$(sed -n 2p "$stamp")"
+[ -n "$stamp_tree" ] && [ -n "$stamp_sig" ] || exit 0
+
+# Tree of the commit being made (the index). Mismatch = maybe a partial commit: do nothing.
+commit_tree="$(git write-tree 2>/dev/null)" || exit 0
+[ "$commit_tree" = "$stamp_tree" ] || exit 0
+
+git interpret-trailers --in-place --if-exists replace \
+  --trailer "Skill-Check: $stamp_sig" "$msg_file" 2>/dev/null \
+  || echo "skill-check: could not add the Skill-Check trailer" >&2
+
+exit 0

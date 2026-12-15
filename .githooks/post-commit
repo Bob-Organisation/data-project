@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Consumes the stamp once used, or drops it (with a warning) when it can never match again.
+# Never blocks anything.
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "$root/scripts/skill-check/lib.sh" ] || exit 0
+# shellcheck source=../scripts/skill-check/lib.sh
+. "$root/scripts/skill-check/lib.sh"
+
+stamp="$(skill_stamp_file)"
+[ -f "$stamp" ] || exit 0
+
+stamp_tree="$(sed -n 1p "$stamp")"
+head_tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null)" || exit 0
+
+if [ "$head_tree" = "$stamp_tree" ]; then
+  trailer="$(git log -1 --format='%(trailers:key=Skill-Check,valueonly)' HEAD 2>/dev/null | tr -d '[:space:]')"
+  if [ -n "$trailer" ]; then
+    rm -f "$stamp" # single use
+    echo "skill-check: stamp applied to this commit and consumed."
+  fi
+  exit 0
+fi
+
+# HEAD does not match the stamp. If the working tree no longer matches either, the stamp is dead.
+# (If the working tree still matches, this was a partial commit: keep the stamp for the next one.)
+work_tree="$(skill_tree_worktree 2>/dev/null)" || exit 0
+if [ "$work_tree" != "$stamp_tree" ]; then
+  rm -f "$stamp"
+  echo "skill-check: warning: Code changed since signing, re-run the skill and sign again." >&2
+fi
+
+exit 0
