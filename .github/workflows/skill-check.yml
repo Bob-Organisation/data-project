@@ -43,6 +43,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 1
+          allow-unsafe-pr-checkout: true # safe only while nothing from the PR is executed
 
       - name: Verify signature
         id: verify
