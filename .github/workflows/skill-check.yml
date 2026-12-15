@@ -81,6 +81,6 @@ jobs:
           if openssl pkeyutl -verify -pubin -inkey "$work/pub.pem" -rawin -in "$work/msg" -sigfile "$work/sig.bin" >/dev/null 2>&1; then
             echo "VERIFIED: signature is valid for tree ${tree}."
           else
-            echo "::error::INVALID STAMP: the signature does not match tree ${tree}. The code changed after signing, or master was merged in. Re-run the skill and sign again."
+            echo "::error::INVALID STAMP: the signature does not match tree ${tree}. The code changed after signing, or main was merged in. Re-run the skill and sign again."
             exit 1
           fi

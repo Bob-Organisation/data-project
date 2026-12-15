@@ -31,7 +31,7 @@ Requirements on your machine: `git`, `bash`, `gh`, GitHub Copilot. No openssl.
    `.git/skill-check/stamp` (never committed).
 4. **Commit now, without editing any file first**: `git add -A && git commit -m "..."`.
    A hook adds the `Skill-Check:` trailer and consumes the stamp.
-5. Push to your fork, open the PR to `master` with a title like `[skill] My change`.
+5. Push to your fork, open the PR to `main` with a title like `[skill] My change`.
 
 Notes:
 - Stage everything (`git add -A`): the signature covers untracked files too, so the commit's
@@ -70,7 +70,7 @@ Keep the private key out of any repo and delete the local copy once stored as a 
 - Settings -> Secrets and variables -> Actions -> **Variables** -> new variable
   `SKILL_CHECK_PUBLIC_KEY` = contents of `skill-sign.pub.pem` (PEM).
 - Replace `<ORG>` in `.skill-check.conf`.
-- Branch protection on `master`: require status check **`skill-check`**.
+- Branch protection on `main`: require status check **`skill-check`**.
 
 ### Security notes
 
@@ -86,7 +86,7 @@ Keep the private key out of any repo and delete the local copy once stored as a 
 |---|---|
 | `INVALID STAMP`: signature does not match the tree | Code changed after signing, or the PR head is a different commit. Re-run the skill and sign again, then commit and push. |
 | `MISSING STAMP` on the head commit | The trailer is not on the last commit. Check `bash scripts/skill-check/install.sh` was run, then sign again and commit. |
-| Master moved, PR was updated by merging/rebasing | The tree changed. Sync with `upstream/master`, re-run the skill, sign again, commit, push. |
+| `main` moved, PR was updated by merging/rebasing | The tree changed. Sync with `upstream/main`, re-run the skill, sign again, commit, push. |
 | `sign.sh`: signer run did not appear / failed | Check `gh auth status`, write access to the signer repo, and that the run was not waiting for environment approval. |
 | `SKILL_CHECK_PUBLIC_KEY is not set` | Admin step 3 is missing. |
 | Warning "Code changed since signing" | Expected after editing files post-signing. Sign again. |

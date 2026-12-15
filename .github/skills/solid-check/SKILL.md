@@ -1,6 +1,6 @@
 ---
 name: solid-check
-description: Reviews the developer's changes (committed, uncommitted and untracked, compared with upstream/master) for SOLID principle violations, helps fix them, and when no blocking finding remains offers to sign the code for a "[skill]" pull request. Use when the user asks for a SOLID check, a design review before a PR, or to sign the skill check.
+description: Reviews the developer's changes (committed, uncommitted and untracked, compared with upstream/main) for SOLID principle violations, helps fix them, and when no blocking finding remains offers to sign the code for a "[skill]" pull request. Use when the user asks for a SOLID check, a design review before a PR, or to sign the skill check.
 ---
 
 # SOLID check
@@ -13,14 +13,14 @@ blocking findings, offer to sign this exact version of the code.
 Run these from the repository root:
 
 ```bash
-git fetch upstream master                       # best effort; continue if offline
-git diff --name-only upstream/master            # committed + staged + unstaged changes
+git fetch upstream main                       # best effort; continue if offline
+git diff --name-only upstream/main            # committed + staged + unstaged changes
 git ls-files --others --exclude-standard        # untracked, non-ignored files
 ```
 
 - Union of both lists = the files to review. Ignore deleted files and non-code files
   (docs, lockfiles, images, generated files).
-- Use `git diff upstream/master -- <file>` to see exactly which lines changed; untracked
+- Use `git diff upstream/main -- <file>` to see exactly which lines changed; untracked
   files are entirely new.
 - If the `upstream` remote does not exist, tell the developer to add it
   (`git remote add upstream <url-of-the-main-repo>`) and stop.
