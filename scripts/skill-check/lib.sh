@@ -23,7 +23,9 @@ skill_tree_worktree() {
   idx="${GIT_INDEX_FILE:-$(git rev-parse --git-path index)}"
   tmp="$(mktemp "${TMPDIR:-/tmp}/skill-index.XXXXXX")" || return 1
   if [ -f "$idx" ]; then
-    cp "$idx" "$tmp" || { rm -f "$tmp"; return 1; }
+    # cp -p keeps the index mtime: a fresh mtime would defeat git's "racily clean" protection
+    # and a same-size edit made in the same second as the last git write could be missed.
+    cp -p "$idx" "$tmp" || { rm -f "$tmp"; return 1; }
   else
     rm -f "$tmp" # no index yet: let git create a fresh one at this path
   fi
